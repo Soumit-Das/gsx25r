@@ -1,0 +1,35 @@
+# ---- Never commit: signing key, secrets, personal data ----
+signing/
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+data/
+logs/
+*.env
+.env.*
+
+# ---- Builds (share APKs via GitHub Releases, not commits) ----
+*.apk
+*.aab
+build/
+.gradle/
+local.properties
+.cxx/
+captures/
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# ---- Offline maps (big, downloaded on the phone) ----
+*.pmtiles
+
+# ---- IDE / OS ----
+.idea/
+*.iml
+.vscode/
+Thumbs.db
+.DS_Store

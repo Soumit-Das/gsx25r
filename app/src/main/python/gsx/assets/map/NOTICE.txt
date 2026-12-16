@@ -1,0 +1,8 @@
+Third-party parts of the offline map (all free and open source):
+
+- MapLibre GL JS 5 (maplibre-gl.js, maplibre-gl.css): map viewer. BSD-3-Clause, see LICENSE-maplibre.txt.
+- PMTiles (pmtiles.js): reads the single-file offline map. BSD-3-Clause, (c) Protomaps LLC.
+- Protomaps basemaps (basemaps.js): map colours and layer style. BSD-3-Clause, (c) Protomaps LLC.
+- fonts/: Noto Sans glyphs, SIL Open Font License 1.1 (fonts/OFL.txt).
+- sprites/: map icons derived from tangrams/icons, MIT licence.
+- Map data (downloaded by the app, not shipped in it): (c) OpenStreetMap contributors, ODbL.

@@ -1,0 +1,170 @@
+{
+ "id": "gixxer_sf250_bs4",
+ "make": "Suzuki",
+ "name": "Gixxer SF250",
+ "variant": "BS4",
+ "year": 2019,
+ "engine": "249 cc single, SOHC 4-valve, oil-cooled (SOCS), fuel injected",
+ "fuel_price": 103.0,
+ "currency": "₹",
+ "ecu_address": "12",
+ "tester_address": "F1",
+ "live_block": "08",
+ "note": "Byte offsets count from the first data byte AFTER '61 08'. Starting map = GSX-R positions from aster94/Keyword-Protocol-2000 (absolute index - 6), formulas cross-checked with synfinatic/sv650sds. NOTHING here is verified on a Gixxer yet: confirm each field in the Byte Lab, then set verified=true.",
+ "fields": [
+  {
+   "key": "rpm",
+   "label": "Engine speed",
+   "unit": "rpm",
+   "bytes": [
+    11,
+    12
+   ],
+   "expr": "A*100 + B",
+   "min": 0,
+   "max": 12000,
+   "group": "engine",
+   "verified": false
+  },
+  {
+   "key": "speed",
+   "label": "Road speed",
+   "unit": "km/h",
+   "bytes": [
+    10
+   ],
+   "expr": "A*2",
+   "min": 0,
+   "max": 200,
+   "group": "ride",
+   "verified": false
+  },
+  {
+   "key": "gear",
+   "label": "Gear",
+   "unit": "",
+   "bytes": [
+    20
+   ],
+   "expr": "A",
+   "min": 0,
+   "max": 6,
+   "group": "ride",
+   "verified": false
+  },
+  {
+   "key": "tps",
+   "label": "Throttle position",
+   "unit": "%",
+   "bytes": [
+    13
+   ],
+   "expr": "(A-55)*100/169",
+   "min": 0,
+   "max": 100,
+   "group": "engine",
+   "verified": false
+  },
+  {
+   "key": "iap",
+   "label": "Intake air pressure",
+   "unit": "kPa",
+   "bytes": [
+    14
+   ],
+   "expr": "A*4*0.136",
+   "min": 10,
+   "max": 120,
+   "group": "engine",
+   "verified": false
+  },
+  {
+   "key": "eot",
+   "label": "Engine (oil) temp",
+   "unit": "°C",
+   "bytes": [
+    15
+   ],
+   "expr": "(A-48)*0.625",
+   "min": -20,
+   "max": 150,
+   "group": "engine",
+   "verified": false
+  },
+  {
+   "key": "iat",
+   "label": "Intake air temp",
+   "unit": "°C",
+   "bytes": [
+    16
+   ],
+   "expr": "(A-48)*0.625",
+   "min": -20,
+   "max": 80,
+   "group": "engine",
+   "verified": false
+  },
+  {
+   "key": "battery",
+   "label": "Battery",
+   "unit": "V",
+   "bytes": [
+    18
+   ],
+   "expr": "A/12.6",
+   "min": 9,
+   "max": 16,
+   "group": "electrical",
+   "verified": false
+  },
+  {
+   "key": "stps",
+   "label": "Secondary throttle",
+   "unit": "%",
+   "bytes": [
+    40
+   ],
+   "expr": "A/2.55",
+   "min": 0,
+   "max": 100,
+   "group": "engine",
+   "verified": false
+  },
+  {
+   "key": "clutch",
+   "label": "Clutch / switch flags",
+   "unit": "",
+   "bytes": [
+    46
+   ],
+   "expr": "A",
+   "min": 0,
+   "max": 255,
+   "group": "switches",
+   "verified": false
+  }
+ ],
+ "dtc_names": {
+  "P0335": "C12 Crankshaft position sensor",
+  "P0105": "C13 Intake air pressure sensor",
+  "P0120": "C14 Throttle position sensor",
+  "P0115": "C15 Engine (oil/coolant) temperature sensor",
+  "P0110": "C21 Intake air temperature sensor",
+  "P1651": "C23 Tip-over sensor",
+  "P0351": "C24 Ignition coil",
+  "P1655": "C28 Secondary throttle valve actuator",
+  "P1654": "C29 Secondary throttle position sensor",
+  "P0705": "C31 Gear position sensor",
+  "P0201": "C32 Fuel injector",
+  "P0505": "C40 Idle speed control",
+  "P0230": "C41 Fuel pump relay",
+  "P1650": "C42 Ignition switch",
+  "P0130": "C44 Heated O2 sensor",
+  "P1656": "C49 PAIR control solenoid",
+  "P0480": "C60 Cooling fan relay"
+ },
+ "dtc_note": "Typical Suzuki FI code mapping (P-code to C-code) from Suzuki service manuals; confirm against the Gixxer SF250 service manual.",
+ "tank_l": 12,
+ "kmpl_max": 65,
+ "redline_rpm": 10500
+}

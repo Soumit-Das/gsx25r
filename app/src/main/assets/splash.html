@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;background:#07090d;overflow:hidden;font-family:sans-serif;color:#e9eef5}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#wait{position:fixed;left:0;right:0;bottom:7%;text-align:center;font-size:13px;letter-spacing:2px;color:#8b94a3;opacity:0;transition:opacity .6s}
+#rot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#07090d;text-align:center;padding:24px}
+#rot b{font-size:21px;margin:14px 0 6px}#rot span{color:#94a3b8;font-size:14px;max-width:290px}
+#rot i{font-style:normal;font-size:54px;display:inline-block;animation:r 2.2s ease-in-out infinite}
+@keyframes r{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+</style></head><body>
+<canvas id="c"></canvas><div id="wait">STARTING ENGINE</div>
+<div id="rot"><i>📱</i><b>Turn your phone sideways</b><span>GSX25R works in landscape, like a real bike cluster.</span></div>
+<script>
+// GSX25R logo intro: the icon appears, ticks light up, the needle sweeps from 0 to its resting point near the redline
+// with the orange arc filling behind it, then the GSX 25R wordmark rises in. Same geometry as the app icon.
+var cv = document.getElementById("c"), g = cv.getContext("2d"), dpr = Math.min(3, window.devicePixelRatio || 1);
+var T0 = performance.now(), DONE = 2700, told = false;
+// size(): match the canvas to the screen in real pixels (dpr = device pixel ratio) so it stays sharp.
+function size() { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
+addEventListener("resize", size); size();
+// Animation helpers: ease = smooth slow-down, easeBack = slight overshoot, clamp = keep 0..1,
+// seg(t, a, b) = progress 0..1 of a part of the animation that runs from a ms to b ms.
+var ease = function (t) { return 1 - Math.pow(1 - t, 3); };
+var easeBack = function (t) { var c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+var seg = function (t, a, b) { return clamp((t - a) / (b - a)); };
+// rr(): rounded-rectangle path (the icon tile).
+function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// draw(): one animation frame, timed from the first frame. When the intro is done it tells the app once
+// through window.Android.splashDone(), and keeps drawing (the 'Starting...' hint fades in if the backend is slow).
+function draw(now) {
+  var t = now - T0, W = cv.width, H = cv.height;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  var bg = g.createRadialGradient(W / 2, H * .45, 0, W / 2, H / 2, Math.max(W, H) * .7);
+  bg.addColorStop(0, "#121822"); bg.addColorStop(1, "#05070a"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  var I = Math.min(W, H) * .62, pop = easeBack(seg(t, 0, 520)), fadeIn = seg(t, 0, 320);
+  g.save(); g.translate(W / 2, H / 2); g.scale(.82 + .18 * pop, .82 + .18 * pop); g.globalAlpha = fadeIn;
+  // icon tile
+  var ig = g.createRadialGradient(0, -I * .08, I * .05, 0, 0, I * .75);
+  ig.addColorStop(0, "#1f2a3a"); ig.addColorStop(1, "#070a10");
+  g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = I * .08; g.shadowOffsetY = I * .03;
+  rr(-I / 2, -I / 2, I, I, I * .22); g.fillStyle = ig; g.fill(); g.shadowColor = "transparent";
+  g.save(); rr(-I / 2, -I / 2, I, I, I * .22); g.clip(); g.strokeStyle = "rgba(255,255,255,.025)"; g.lineWidth = I * .004;
+  for (var k = 0; k < 14; k++) { var yy = -I / 2 + I * (.12 + k * .058); g.beginPath(); g.moveTo(-I * .6, yy + I * .25); g.lineTo(I * .6, yy - I * .25); g.stroke(); }
+  g.restore();
+  // gauge, in icon units (S = icon size / 1.38, centred like the launcher icon)
+  var S = I; g.scale(1.38, 1.38); g.translate(-S / 2, -S / 2);     // same framing as the launcher icon
+  var cx = S * .5, cy = S * .47, r = S * .235, a0 = Math.PI * .75, a1 = Math.PI * 2.25;
+  var sweep = ease(seg(t, 520, 1750)), av = a0 + (a1 - a0) * .80 * sweep;
+  g.lineCap = "round"; g.lineWidth = S * .042;
+  g.strokeStyle = "rgba(255,255,255," + (.10 * seg(t, 150, 500)) + ")"; g.beginPath(); g.arc(cx, cy, r, a0, a1); g.stroke();
+  if (sweep > .002) {
+    var lg = g.createLinearGradient(cx - r, cy + r, cx + r, cy - r);
+    lg.addColorStop(0, "#ffbf1a"); lg.addColorStop(.55, "#f97316"); lg.addColorStop(1, "#ef3333");
+    g.strokeStyle = lg; g.shadowColor = "rgba(249,115,22,.55)"; g.shadowBlur = S * .03;
+    g.beginPath(); g.arc(cx, cy, r, a0, av); g.stroke(); g.shadowColor = "transparent";
+  }
+  for (var i = 0; i <= 10; i++) {                                     // ticks light up one after another
+    var on = seg(t, 200 + i * 45, 330 + i * 45); if (!on) continue;
+    var a = a0 + (a1 - a0) * i / 10, major = i % 2 === 0, r1 = r - S * .045, r2 = r - S * (major ? .085 : .068);
+    g.globalAlpha = fadeIn * on; g.strokeStyle = i >= 9 ? "#f74545" : "rgba(255,255,255,.9)"; g.lineWidth = S * (major ? .012 : .007);
+    g.beginPath(); g.moveTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); g.lineTo(cx + r2 * Math.cos(a), cy + r2 * Math.sin(a)); g.stroke();
+  }
+  g.globalAlpha = fadeIn;
+  var nIn = seg(t, 420, 600);                                         // needle
+  if (nIn > 0) {
+    var L = r - S * .012, tip = [cx + L * Math.cos(av), cy + L * Math.sin(av)], pa = av + Math.PI / 2, w = S * .02;
+    var bk = [cx - S * .04 * Math.cos(av), cy - S * .04 * Math.sin(av)];
+    g.globalAlpha = fadeIn * nIn;
+    var glow = [[.075, .06], [.055, .09], [.038, .14], [.026, .2]];
+    for (var q = 0; q < glow.length; q++) { g.lineWidth = S * glow[q][0]; g.strokeStyle = "rgba(250,115,23," + glow[q][1] + ")"; g.beginPath(); g.moveTo(cx, cy); g.lineTo(tip[0], tip[1]); g.stroke(); }
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(bk[0] + w * Math.cos(pa), bk[1] + w * Math.sin(pa)); g.lineTo(bk[0] - w * Math.cos(pa), bk[1] - w * Math.sin(pa)); g.closePath(); g.fill();
+    g.beginPath(); g.arc(cx, cy, S * .04, 0, Math.PI * 2); g.fillStyle = "#1a2130"; g.fill(); g.lineWidth = S * .012; g.strokeStyle = "#f97316"; g.stroke();
+  }
+  var tx = ease(seg(t, 1500, 2050));                                  // wordmark rises in
+  if (tx > 0) {
+    g.globalAlpha = fadeIn * tx; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    var lift = (1 - tx) * S * .05, y = cy + r * .92 + S * .118 * .36 + lift;
+    g.font = "italic 900 " + (S * .118) + "px sans-serif"; g.fillStyle = "#fff"; g.fillText("25R", cx, y);
+    g.font = "italic 900 " + (S * .05) + "px sans-serif"; g.fillStyle = "#fb8c33"; g.fillText("GSX", cx, y - S * .118 * .72 - S * .022);
+  }
+  g.restore();
+  if (t > DONE && !told) { told = true; try { Android.splashDone(); } catch (e) {} }
+  if (t > DONE + 900) document.getElementById("wait").style.opacity = 1;   // backend still starting (first launch unpacks files)
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+// Called by MainActivity when the phone is held upright: show the 'turn your phone sideways' hint.
+window.phoneHeld = function (p) { document.getElementById("rot").style.display = p === "portrait" ? "flex" : "none"; };
+</script></body></html>

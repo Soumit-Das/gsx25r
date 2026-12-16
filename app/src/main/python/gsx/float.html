@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!--
+  Floating map: the small window that stays on top of other apps (WhatsApp, music...) while navigating.
+  Opened by the Android app (RideService.kt) as http://127.0.0.1:8250/float in an overlay window.
+  Shows the offline map following you, the next turn and what's left. It never speaks: the main app does that,
+  so prompts are never heard twice. Data comes from the same live stream as the dashboard (/api/stream -> nav).
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>GSX25R map</title>
+<link rel="stylesheet" href="/assets/map/maplibre-gl.css">
+<style>
+html,body{margin:0;height:100%;background:#0b0d10;color:#f1f5f9;font:14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+.gm-me svg{width:40px;height:40px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.top{position:absolute;left:6px;right:6px;top:6px;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(8,47,73,.92);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.top.on{display:flex}.top svg{width:34px;height:34px;flex:none;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.top b{font-size:20px;display:block}.top span{font-size:12px;opacity:.85;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.top.off{background:rgba(127,29,29,.94)}.top>div{min-width:0}
+.bot{position:absolute;left:6px;right:6px;bottom:6px;display:none;justify-content:space-around;padding:4px 8px;border-radius:10px;background:rgba(0,0,0,.72);font-size:12px}
+.bot.on{display:flex}.bot b{font-size:15px}
+.lim{position:absolute;right:8px;top:62px;width:38px;height:38px;border-radius:50%;background:#fff;border:4px solid #dc2626;color:#111;display:none;align-items:center;justify-content:center;font:800 15px system-ui}
+.lim.on{display:flex}.lim.over{animation:blink .8s infinite}@keyframes blink{50%{background:#fecaca}}
+.cam{position:absolute;right:8px;top:106px;display:none;background:#dc2626;color:#fff;border-radius:9px;padding:3px 7px;font:800 12px system-ui}.cam.on{display:block}
+.none{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:16px;color:#94a3b8;font-size:13px}
+.none.on{display:flex}
+.maplibregl-ctrl-attrib{font-size:9px}
+</style></head><body>
+<div id="map"></div>
+<div class="top" id="top"></div>
+<div class="lim" id="lim"></div><div class="cam" id="cam"></div>
+<div class="bot" id="bot"></div>
+<div class="none" id="none">No offline map yet.<br>Open the app → Map → Download map.</div>
+<script src="/assets/map/maplibre-gl.js"></script>
+<script src="/assets/map/pmtiles.js"></script>
+<script src="/assets/map/basemaps.js"></script>
+<script src="/assets/map/map.js"></script>
+<script>
+"use strict";
+// Same turn arrows as the dashboard (see NAV_ICON there).
+const ICON = {
+  straight: '<path d="M20 36V6M13 13l7-7 7 7"/>', left: '<path d="M28 34V20a6 6 0 0 0-6-6H10M16 8l-6 6 6 6"/>',
+  right: '<path d="M12 34V20a6 6 0 0 1 6-6h12M24 8l6 6-6 6"/>', "slight-left": '<path d="M24 36V22L12 10M12 18V10h8"/>',
+  "slight-right": '<path d="M16 36V22l12-12M28 18v-8h-8"/>', "sharp-left": '<path d="M28 6v16H12l10 12M12 28v-6h6"/>',
+  "sharp-right": '<path d="M12 6v16h16L18 34M28 28v-6h-6"/>', uturn: '<path d="M26 36V16a8 8 0 0 0-16 0v4M5 16l5 6 5-6"/>',
+  roundabout: '<circle cx="20" cy="18" r="7"/><path d="M20 38V25M27 18h9M32 14l4 4-4 4"/>', "fork-left": '<path d="M20 36V22l-9-12M20 22l9-12M11 17v-7h7"/>',
+  "fork-right": '<path d="M20 36V22l9-12M20 22l-9-12M29 17v-7h-7"/>', arrive: '<path d="M10 36V5M10 6h20l-5 7 5 7H10"/>'};
+const svg = n => `<svg viewBox="0 0 40 40">${ICON[n] || ICON.straight}</svg>`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const dist = m => m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : (m > 100 ? Math.round(m / 50) * 50 : Math.round(m / 10) * 10) + " m";
+let sigN = -1, M = null, routeId = null, file = null, camN = null;
+
+// startMap(): create the map once an offline map file exists on the phone.
+async function startMap() {
+  const st = await fetch("/api/map").then(r => r.json()).catch(() => null);
+  const inst = st?.installed?.find(m => !m.damaged);
+  document.getElementById("none").classList.toggle("on", !inst);
+  if (!inst) return setTimeout(startMap, 5000);
+  file = inst.id + ".pmtiles";
+  const h = new Date().getHours();
+  const th = new URLSearchParams(location.search).get("theme");
+  M = GSXMap.create(document.getElementById("map"), {file, look: GSXMap.loadLook(), dark: th ? th !== "light" : !(h >= 6 && h < 18)});   // same look as the app (shared storage)
+  M.setInteractive(false);
+  fetch("/api/cams").then(r => r.json()).then(c => { camN = c.length; M.setCameras(c); }).catch(() => {});
+  addEventListener("resize", () => M.resize());
+}
+
+// show(f): update the turn banner, speed limit and bottom strip from one stream frame.
+function show(f) {
+  const n = f.nav || {}, top = document.getElementById("top"), bot = document.getElementById("bot"), lim = document.getElementById("lim");
+  if (M && n.pos) M.setPos(n.pos);
+  if (M) M.setGroup(f.group && f.group.code ? f.group : null);              // group riders + SOS pins (never speaks here)
+  if (M && n.route_id !== routeId) { routeId = n.route_id; fetch("/api/nav/route").then(r => r.json()).then(g => M.setRoute(g)); }
+  if (M && n.signals && n.signals.total !== sigN) { sigN = n.signals.total; fetch("/api/nav/signals").then(r => r.json()).then(g => M.setSignals(g)).catch(() => {}); }
+  const on = !!(n.route_id && n.next);
+  top.classList.toggle("on", on); bot.classList.toggle("on", on); top.classList.toggle("off", !!n.off_route);
+  if (on) {
+    top.innerHTML = n.arrived ? `${svg("arrive")}<div><b>Arrived</b><span>${esc(n.dest)}</span></div>`
+      : n.off_route ? `${svg("uturn")}<div><b>Off route</b><span>${esc(n.status || "Recalculating…")}</span></div>`
+      : `${svg(n.next.icon)}<div><b>${dist(n.next.dist)}</b><span>${esc(n.next.road || n.next.text)}</span></div>`;
+    bot.innerHTML = `<span><b>${n.left_km}</b> km</span><span><b>${n.left_min}</b> min</span><span>ETA <b>${n.eta}</b></span>`;
+  }
+  const spd = (f.live?.speed?.plausible ? f.live.speed.value : (n.pos?.speed || 0) * 3.6);
+  lim.classList.toggle("on", !!n.limit); lim.textContent = n.limit || ""; lim.classList.toggle("over", !!n.limit && spd > n.limit + 3);
+  const cam = document.getElementById("cam"); cam.classList.toggle("on", !!n.cam); if (n.cam) cam.textContent = "📷 " + dist(n.cam.dist);
+  if (M && n.cams_n != null && n.cams_n !== camN) { camN = n.cams_n; fetch("/api/cams").then(r => r.json()).then(c => M.setCameras(c)).catch(() => {}); }
+}
+
+// connect(): the live stream (same as the dashboard), reconnecting if it drops.
+function connect() {
+  const es = new EventSource("/api/stream");
+  es.onmessage = e => { try { show(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  es.onerror = () => { es.close(); setTimeout(connect, 1500); };
+}
+startMap(); connect();
+</script>
+</body></html>
